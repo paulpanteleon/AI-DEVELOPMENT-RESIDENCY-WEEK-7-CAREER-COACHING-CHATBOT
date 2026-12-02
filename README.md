@@ -1,2 +1,81 @@
-# AI-DEVELOPMENT-RESIDENCY-WEEK-7-CAREER-COACHING-CHATBOT
-An AI Chatbot that helps people learn about possible career paths and requirements for careers. 
+# Career Coach Chatbot
+
+A chatbot that helps people explore career paths and learn what each career requires. Occupation facts come only from the U.S. Department of Labor's **O*NET Database**, stored in **Supabase** and served by a **Next.js** app on **Vercel**. Answers are generated with Claude, which looks up O*NET data through tools rather than relying on memory.
+
+## How it works
+
+1. The user describes interests, skills, or a job title.
+2. Claude calls `search_occupations` (title and full-text search over O*NET), then `get_occupation_profile` (Job Zone, top skills, abilities, knowledge, work activities, work styles, RIASEC interests, core tasks) and `get_related_occupations`.
+3. Claude answers in plain language using only those results.
+
+Pay, job outlook, and licensing are not in O*NET's text database. The app points people to bls.gov/ooh and their state licensing board for those.
+
+## Setup
+
+### 1. Create the database tables
+
+In the Supabase dashboard, open **SQL Editor**, paste the contents of `supabase/schema.sql`, and run it.
+
+### 2. Load O*NET data
+
+1. Download the **text** version of the O*NET database (for example `db_29_1_text.zip`) from https://www.onetcenter.org/database.html and unzip it into a folder outside this repository.
+2. Copy `.env.example` to `.env.local` and fill in `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Supabase: Project Settings > API). The service role key stays on your computer. Do not add it to Vercel.
+3. Install and import:
+
+```bash
+npm install
+npm run import:onet -- "/path/to/unzipped/db_29_1_text"
+```
+
+The import replaces the ratings, tasks, and related-occupation rows, and upserts occupations. Run it again whenever O*NET publishes a new release.
+
+### 3. Run locally
+
+Add `ANTHROPIC_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` to `.env.local`, then:
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000.
+
+### 4. Deploy to Vercel
+
+1. Push this repository to GitHub.
+2. In Vercel, choose **Add New > Project** and import the repository. The default Next.js settings work.
+3. Under **Environment Variables**, add `ANTHROPIC_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. Optionally add `ANTHROPIC_MODEL` (defaults to `claude-sonnet-5-5`). Do not add `SUPABASE_SERVICE_ROLE_KEY`.
+4. Deploy.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Local development server |
+| `npm run build` | Production build (also used by Vercel) |
+| `npm test` | Unit tests for the O*NET file parser |
+| `npm run typecheck` | TypeScript check |
+| `npm run import:onet -- <folder>` | Load O*NET text files into Supabase |
+
+## Data and licensing
+
+- Occupation data: **O*NET Database**, U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app shows this attribution on the page. It is not endorsed by USDOL/ETA.
+- The importer keeps Importance (`IM`) ratings for skills, abilities, knowledge, work activities, and work styles, and Occupational Interest (`OI`) ratings for interests. It skips Work Context, Work Values, and Education files. To add them, extend `RATING_FILES` in `scripts/lib/onet-parse.ts` and `KEPT_SCALES` if needed.
+
+## Security notes
+
+- The web app uses the Supabase **anon** key. Row Level Security allows read-only access to the O*NET tables.
+- The service role key is used only by the import script on your computer.
+- The chat API caps history at 20 messages and each message at 4,000 characters.
+
+## Project layout
+
+```
+app/page.tsx              Chat UI
+app/api/chat/route.ts     Chat endpoint: Claude + tool-use loop
+lib/onet.ts               O*NET queries (Supabase)
+lib/tools.ts              Tool definitions and runner for Claude
+lib/prompt.ts             Coach system prompt
+scripts/import-onet.ts    O*NET importer
+scripts/lib/onet-parse.ts Parsers for O*NET text files (unit tested)
+supabase/schema.sql       Database schema and RLS policies
+```
