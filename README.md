@@ -1,6 +1,6 @@
 # Career Coach Chatbot
 
-A chatbot that helps people explore career paths and learn what each career requires. Occupation facts come only from the U.S. Department of Labor's **O*NET Database**, stored in **Supabase** and served by a **Next.js** app on **Vercel**. Answers are generated with Claude, which looks up O*NET data through tools rather than relying on memory.
+A chatbot that helps people explore career paths and learn what each career requires. Occupation facts come only from the U.S. Department of Labor's **O*NET Database**, stored in **Supabase** and served by a **Next.js** app on **Vercel**. Answers are generated through **OpenRouter** (defaulting to a Claude model), which looks up O*NET data through tools rather than relying on memory.
 
 ## How it works
 
@@ -31,7 +31,7 @@ The import replaces the ratings, tasks, and related-occupation rows, and upserts
 
 ### 3. Run locally
 
-Add `ANTHROPIC_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` to `.env.local`, then:
+Add `OPENROUTER_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` to `.env.local`, then:
 
 ```bash
 npm run dev
@@ -43,7 +43,7 @@ Open http://localhost:3000.
 
 1. Push this repository to GitHub.
 2. In Vercel, choose **Add New > Project** and import the repository. The default Next.js settings work.
-3. Under **Environment Variables**, add `ANTHROPIC_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. Optionally add `ANTHROPIC_MODEL` (defaults to `claude-sonnet-5-5`). Do not add `SUPABASE_SERVICE_ROLE_KEY`.
+3. Under **Environment Variables**, add `OPENROUTER_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. Optionally add `OPENROUTER_MODEL` (defaults to `anthropic/claude-sonnet-5.5`) and `OPENROUTER_SITE_URL` (your deployed URL). Do not add `SUPABASE_SERVICE_ROLE_KEY`.
 4. Deploy.
 
 ## Scripts
@@ -71,9 +71,9 @@ Open http://localhost:3000.
 
 ```
 app/page.tsx              Chat UI
-app/api/chat/route.ts     Chat endpoint: Claude + tool-use loop
+app/api/chat/route.ts     Chat endpoint: OpenRouter + tool-use loop
 lib/onet.ts               O*NET queries (Supabase)
-lib/tools.ts              Tool definitions and runner for Claude
+lib/tools.ts              Tool definitions (OpenAI format) and runner
 lib/prompt.ts             Coach system prompt
 scripts/import-onet.ts    O*NET importer
 scripts/lib/onet-parse.ts Parsers for O*NET text files (unit tested)

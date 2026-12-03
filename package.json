@@ -11,9 +11,9 @@
     "import:onet": "tsx scripts/import-onet.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.13.0",
     "@supabase/supabase-js": "2.119.2",
     "next": "16.4.6",
+    "openai": "7.68.0",
     "react": "19.2.9",
     "react-dom": "19.2.9"
   },

@@ -1,22 +1,26 @@
-import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 import { runTool, tools } from "@/lib/tools";
 import { SYSTEM_PROMPT } from "@/lib/prompt";
 
+// The coach talks to a model through OpenRouter's OpenAI-compatible API. OpenRouter handles the
+// model routing, so switching models is just a slug change (OPENROUTER_MODEL).
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+const MODEL = process.env.OPENROUTER_MODEL || "anthropic/claude-sonnet-5.5";
+const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const MAX_TOOL_ROUNDS = 6;
 const MAX_HISTORY = 20;
 const MAX_MESSAGE_CHARS = 4000;
 
 type IncomingMessage = { role: "user" | "assistant"; content: string };
+type ChatMessage = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 
-function parseMessages(body: unknown): Anthropic.MessageParam[] | null {
+function parseMessages(body: unknown): ChatMessage[] | null {
   const incoming = (body as { messages?: unknown } | null)?.messages;
   if (!Array.isArray(incoming)) return null;
 
-  const messages: Anthropic.MessageParam[] = incoming
+  const history: ChatMessage[] = incoming
     .filter(
       (m): m is IncomingMessage =>
         !!m &&
@@ -27,8 +31,15 @@ function parseMessages(body: unknown): Anthropic.MessageParam[] | null {
     .slice(-MAX_HISTORY)
     .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_MESSAGE_CHARS) }));
 
-  if (messages.length === 0 || messages[messages.length - 1].role !== "user") return null;
-  return messages;
+  if (history.length === 0 || history[history.length - 1].role !== "user") return null;
+  return history;
+}
+
+// Optional headers OpenRouter uses to attribute traffic to your app (both are optional).
+function openrouterHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { "X-Title": "Career Coaching Chatbot" };
+  if (process.env.OPENROUTER_SITE_URL) headers["HTTP-Referer"] = process.env.OPENROUTER_SITE_URL;
+  return headers;
 }
 
 export async function POST(req: Request) {
@@ -39,44 +50,59 @@ export async function POST(req: Request) {
     return Response.json({ error: "Request body must be JSON." }, { status: 400 });
   }
 
-  const messages = parseMessages(body);
-  if (!messages) {
+  const history = parseMessages(body);
+  if (!history) {
     return Response.json({ error: "Send a 'messages' array ending with a user message." }, { status: 400 });
   }
 
+  if (!process.env.OPENROUTER_API_KEY) {
+    console.error("OPENROUTER_API_KEY is not set");
+    return Response.json({ error: "The career coach is not configured yet." }, { status: 500 });
+  }
+
+  const messages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }, ...history];
+
   try {
-    const client = new Anthropic();
+    const client = new OpenAI({
+      apiKey: process.env.OPENROUTER_API_KEY,
+      baseURL: OPENROUTER_BASE_URL,
+      defaultHeaders: openrouterHeaders(),
+    });
+
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const response = await client.messages.create({
+      const response = await client.chat.completions.create({
         model: MODEL,
         max_tokens: 2000,
-        system: SYSTEM_PROMPT,
         tools,
         messages,
       });
 
-      if (response.stop_reason !== "tool_use") {
-        const reply = response.content
-          .filter((block): block is Anthropic.TextBlock => block.type === "text")
-          .map((block) => block.text)
-          .join("\n")
-          .trim();
-        return Response.json({ reply });
+      const message = response.choices[0]?.message;
+      if (!message) {
+        return Response.json({ error: "The career coach returned an empty response." }, { status: 502 });
       }
 
-      messages.push({ role: "assistant", content: response.content });
+      const toolCalls = message.tool_calls ?? [];
+      if (toolCalls.length === 0) {
+        return Response.json({ reply: (message.content ?? "").trim() });
+      }
 
-      const results: Anthropic.ToolResultBlockParam[] = [];
-      for (const block of response.content) {
-        if (block.type === "tool_use") {
-          results.push({
-            type: "tool_result",
-            tool_use_id: block.id,
-            content: await runTool(block.name, block.input as Record<string, unknown>),
-          });
+      // Record the assistant turn (which asked for the tools), then answer every tool call.
+      messages.push(message);
+      for (const call of toolCalls) {
+        if (call.type !== "function") continue;
+        let input: Record<string, unknown> = {};
+        try {
+          input = call.function.arguments ? JSON.parse(call.function.arguments) : {};
+        } catch {
+          // Leave input empty; runTool reports the validation error back to the model.
         }
+        messages.push({
+          role: "tool",
+          tool_call_id: call.id,
+          content: await runTool(call.function.name, input),
+        });
       }
-      messages.push({ role: "user", content: results });
     }
 
     return Response.json({

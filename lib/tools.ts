@@ -1,47 +1,57 @@
-// Tools Claude can call to look up O*NET data. Results are JSON strings returned to the model.
-import type Anthropic from "@anthropic-ai/sdk";
+// Tools the model can call to look up O*NET data. Results are JSON strings returned to the model.
+// Tool definitions use OpenAI's function-calling format, which OpenRouter passes through.
+import type OpenAI from "openai";
 import { getOccupationProfile, getRelatedOccupations, searchOccupations } from "@/lib/onet";
 
-export const tools: Anthropic.Tool[] = [
+export const tools: OpenAI.Chat.Completions.ChatCompletionTool[] = [
   {
-    name: "search_occupations",
-    description:
-      "Search O*NET for occupations by job title or by keywords describing the work. Returns matching O*NET-SOC codes and titles. Use this before any other occupation tool.",
-    input_schema: {
-      type: "object",
-      properties: {
-        query: {
-          type: "string",
-          description: "Job title or keywords, e.g. 'electrician' or 'working outdoors with plants'.",
+    type: "function",
+    function: {
+      name: "search_occupations",
+      description:
+        "Search O*NET for occupations by job title or by keywords describing the work. Returns matching O*NET-SOC codes and titles. Use this before any other occupation tool.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: {
+            type: "string",
+            description: "Job title or keywords, e.g. 'electrician' or 'working outdoors with plants'.",
+          },
         },
+        required: ["query"],
       },
-      required: ["query"],
     },
   },
   {
-    name: "get_occupation_profile",
-    description:
-      "Get O*NET details for one occupation: description, Job Zone (preparation level), top skills, abilities, knowledge, work activities, work styles, interests (RIASEC) and core tasks.",
-    input_schema: {
-      type: "object",
-      properties: {
-        onet_soc_code: {
-          type: "string",
-          description: "O*NET-SOC code from search_occupations, e.g. '29-1141.00'.",
+    type: "function",
+    function: {
+      name: "get_occupation_profile",
+      description:
+        "Get O*NET details for one occupation: description, Job Zone (preparation level), top skills, abilities, knowledge, work activities, work styles, interests (RIASEC) and core tasks.",
+      parameters: {
+        type: "object",
+        properties: {
+          onet_soc_code: {
+            type: "string",
+            description: "O*NET-SOC code from search_occupations, e.g. '29-1141.00'.",
+          },
         },
+        required: ["onet_soc_code"],
       },
-      required: ["onet_soc_code"],
     },
   },
   {
-    name: "get_related_occupations",
-    description: "List occupations O*NET considers closely related to one occupation, useful for suggesting alternatives.",
-    input_schema: {
-      type: "object",
-      properties: {
-        onet_soc_code: { type: "string", description: "O*NET-SOC code." },
+    type: "function",
+    function: {
+      name: "get_related_occupations",
+      description: "List occupations O*NET considers closely related to one occupation, useful for suggesting alternatives.",
+      parameters: {
+        type: "object",
+        properties: {
+          onet_soc_code: { type: "string", description: "O*NET-SOC code." },
+        },
+        required: ["onet_soc_code"],
       },
-      required: ["onet_soc_code"],
     },
   },
 ];
