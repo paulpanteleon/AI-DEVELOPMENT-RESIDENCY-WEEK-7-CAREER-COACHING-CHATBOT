@@ -1,5 +1,5 @@
-// Pure parsing helpers for the O*NET text database (tab-delimited .txt files).
-// Kept free of I/O and network code so they can be unit tested.
+// Pure parsing helpers for the O*NET database CSV distribution (comma-delimited .csv files,
+// each with a header row). Kept free of I/O and network code so they can be unit tested.
 
 export type Row = Record<string, string>;
 
@@ -37,28 +37,83 @@ export type RelatedRow = {
 
 // Rating files we import, mapped to the dimension name stored in Supabase.
 export const RATING_FILES: Record<string, string> = {
-  "Skills.txt": "skills",
-  "Abilities.txt": "abilities",
-  "Knowledge.txt": "knowledge",
-  "Work Activities.txt": "work_activities",
-  "Work Styles.txt": "work_styles",
-  "Interests.txt": "interests",
+  "skills.csv": "skills",
+  "abilities.csv": "abilities",
+  "knowledge.csv": "knowledge",
+  "work_activities.csv": "work_activities",
+  "work_styles.csv": "work_styles",
+  "interests.csv": "interests",
 };
 
 // Scales we keep: Importance (IM) for most dimensions, Occupational Interest (OI) for RIASEC interests.
 export const KEPT_SCALES = new Set(["IM", "OI"]);
 
-/** Parses a tab-delimited O*NET file with a header row. Handles BOM and CRLF line endings. */
-export function parseTable(text: string): Row[] {
-  const lines = text
-    .replace(/^﻿/, "")
-    .split(/\r?\n/)
-    .filter((line) => line.trim().length > 0);
-  if (lines.length === 0) return [];
+/** Splits CSV text into records (arrays of raw field strings), following RFC 4180: fields may be
+ * double-quoted to contain commas, newlines or quotes (escaped as ""). Handles a UTF-8 BOM and
+ * both CRLF and LF line endings. */
+function parseCsvRecords(text: string): string[][] {
+  const s = text.replace(/^﻿/, "");
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  let fieldStarted = false; // did this record begin a field (so a lone "" record isn't dropped wrongly)
 
-  const headers = lines[0].split("\t").map((h) => h.trim());
-  return lines.slice(1).map((line) => {
-    const cells = line.split("\t");
+  const endField = () => {
+    record.push(field);
+    field = "";
+  };
+  const endRecord = () => {
+    endField();
+    records.push(record);
+    record = [];
+    fieldStarted = false;
+  };
+
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (s[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += c;
+      }
+      continue;
+    }
+    if (c === '"') {
+      inQuotes = true;
+      fieldStarted = true;
+    } else if (c === ",") {
+      endField();
+      fieldStarted = true;
+    } else if (c === "\n") {
+      endRecord();
+    } else if (c === "\r") {
+      // part of CRLF; the following \n ends the record
+    } else {
+      field += c;
+      fieldStarted = true;
+    }
+  }
+  // Flush a final record that has no trailing newline.
+  if (fieldStarted || field.length > 0 || record.length > 0) {
+    endRecord();
+  }
+  // Drop blank records produced by trailing or repeated newlines.
+  return records.filter((r) => !(r.length === 1 && r[0] === ""));
+}
+
+/** Parses a CSV file with a header row into rows keyed by column name. */
+export function parseCsv(text: string): Row[] {
+  const records = parseCsvRecords(text);
+  if (records.length === 0) return [];
+  const headers = records[0].map((h) => h.trim());
+  return records.slice(1).map((cells) => {
     const row: Row = {};
     headers.forEach((header, i) => {
       row[header] = (cells[i] ?? "").trim();
@@ -145,7 +200,8 @@ export function toRelated(rows: Row[]): RelatedRow[] {
       related_onet_soc_code: related,
       related_title: r["Related Title"] || null,
       relatedness_tier: r["Relatedness Tier"] || null,
-      ro_index: toNumber(r["RO Index"]),
+      // The CSV column is named "Index" (the ordering of related occupations within a tier).
+      ro_index: toNumber(r["Index"]),
     });
   }
   return [...seen.values()];

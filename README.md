@@ -18,13 +18,13 @@ In the Supabase dashboard, open **SQL Editor**, paste the contents of `supabase/
 
 ### 2. Load O*NET data
 
-1. Download the **text** version of the O*NET database (for example `db_29_1_text.zip`) from https://www.onetcenter.org/database.html and unzip it into a folder outside this repository.
+1. Download the **CSV** version of the O*NET database (for example `db_31_0_csv.zip`) from https://www.onetcenter.org/database.html and unzip it into a folder outside this repository. Use a plain local folder (not a cloud-synced or privacy-protected one like Dropbox, Desktop, Documents, or Downloads), for example `~/onet-data/db_31_0_csv/`.
 2. Copy `.env.example` to `.env.local` and fill in `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Supabase: Project Settings > API). The service role key stays on your computer. Do not add it to Vercel.
 3. Install and import:
 
 ```bash
 npm install
-npm run import:onet -- "/path/to/unzipped/db_29_1_text"
+npm run import:onet -- "~/onet-data/db_31_0_csv"
 ```
 
 The import replaces the ratings, tasks, and related-occupation rows, and upserts occupations. Run it again whenever O*NET publishes a new release.
@@ -59,7 +59,7 @@ Open http://localhost:3000.
 ## Data and licensing
 
 - Occupation data: **O*NET Database**, U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app shows this attribution on the page. It is not endorsed by USDOL/ETA.
-- The importer keeps Importance (`IM`) ratings for skills, abilities, knowledge, work activities, and work styles, and Occupational Interest (`OI`) ratings for interests. It skips Work Context, Work Values, and Education files. To add them, extend `RATING_FILES` in `scripts/lib/onet-parse.ts` and `KEPT_SCALES` if needed.
+- The importer reads the per-table CSV files (`occupation_data.csv`, `job_zones.csv`, `task_statements.csv`, `related_occupations.csv`, and the rating files). It keeps Importance (`IM`) ratings for skills, abilities, knowledge, work activities, and work styles, and Occupational Interest (`OI`) ratings for interests. It skips Work Context, Work Values, and Education files. To add them, extend `RATING_FILES` in `scripts/lib/onet-parse.ts` and `KEPT_SCALES` if needed.
 
 ## Security notes
 

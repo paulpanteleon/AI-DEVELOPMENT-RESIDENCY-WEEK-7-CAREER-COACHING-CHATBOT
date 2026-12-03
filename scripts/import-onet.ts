@@ -1,8 +1,8 @@
-// Loads the O*NET text database into Supabase.
+// Loads the O*NET database (CSV distribution) into Supabase.
 //
 // Usage (run on your own computer, not on Vercel):
-//   1. Download the "text" database zip from https://www.onetcenter.org/database.html
-//      (for example db_29_1_text.zip) and unzip it into a folder.
+//   1. Download the "CSV" database zip from https://www.onetcenter.org/database.html
+//      (for example db_31_0_csv.zip) and unzip it into a folder.
 //   2. Put SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local (or export them).
 //   3. Run:  npm run import:onet -- /path/to/unzipped/folder
 //
@@ -14,7 +14,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import {
   RATING_FILES,
   RatingRow,
-  parseTable,
+  parseCsv,
   toJobZoneMap,
   toOccupations,
   toRatings,
@@ -34,10 +34,10 @@ function loadEnvFile(file: string) {
   }
 }
 
-function readOnetFile(dir: string, name: string): ReturnType<typeof parseTable> {
+function readOnetFile(dir: string, name: string): ReturnType<typeof parseCsv> {
   const file = path.join(dir, name);
   if (!existsSync(file)) throw new Error(`Missing "${name}" in ${dir}`);
-  return parseTable(readFileSync(file, "utf8"));
+  return parseCsv(readFileSync(file, "utf8"));
 }
 
 async function insertInBatches<T extends object>(
@@ -77,16 +77,16 @@ async function main() {
   const sb = createClient(url, key, { auth: { persistSession: false } });
 
   console.log(`Reading O*NET files from ${dir}`);
-  const occupationRows = toOccupations(readOnetFile(dir, "Occupation Data.txt"));
-  const jobZones = toJobZoneMap(readOnetFile(dir, "Job Zones.txt"));
+  const occupationRows = toOccupations(readOnetFile(dir, "occupation_data.csv"));
+  const jobZones = toJobZoneMap(readOnetFile(dir, "job_zones.csv"));
   for (const occ of occupationRows) occ.job_zone = jobZones.get(occ.onet_soc_code) ?? null;
 
   const ratings: RatingRow[] = [];
   for (const [file, dimension] of Object.entries(RATING_FILES)) {
     ratings.push(...toRatings(readOnetFile(dir, file), dimension));
   }
-  const tasks = toTasks(readOnetFile(dir, "Task Statements.txt"));
-  const related = toRelated(readOnetFile(dir, "Related Occupations.txt"));
+  const tasks = toTasks(readOnetFile(dir, "task_statements.csv"));
+  const related = toRelated(readOnetFile(dir, "related_occupations.csv"));
 
   console.log(`Parsed: ${occupationRows.length} occupations, ${ratings.length} ratings, ${tasks.length} tasks, ${related.length} related pairs`);
 
