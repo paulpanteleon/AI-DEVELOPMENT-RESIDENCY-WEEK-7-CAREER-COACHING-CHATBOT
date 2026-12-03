@@ -36,17 +36,24 @@ export type RelatedRow = {
 };
 
 // Rating files we import, mapped to the dimension name stored in Supabase.
+// O*NET 31.0 split the old Skills file into essential (Basic) and transferable (Cross-Functional)
+// skills; both go into the "skills" dimension. The RIASEC interests are in career_interest_types.
 export const RATING_FILES: Record<string, string> = {
-  "skills.csv": "skills",
+  "essential_skills.csv": "skills",
+  "transferable_skills.csv": "skills",
   "abilities.csv": "abilities",
   "knowledge.csv": "knowledge",
   "work_activities.csv": "work_activities",
   "work_styles.csv": "work_styles",
-  "interests.csv": "interests",
+  "career_interest_types.csv": "interests",
 };
 
-// Scales we keep: Importance (IM) for most dimensions, Occupational Interest (OI) for RIASEC interests.
-export const KEPT_SCALES = new Set(["IM", "OI"]);
+// Scales we keep as each dimension's primary rating:
+//   IM = Importance (1-5) for skills, abilities, knowledge and work activities
+//   WI = Work Styles Impact (-3 to 3) for work styles (31.0 dropped Importance here)
+//   OI = Occupational Interest (1-7, RIASEC) for interests
+// Each of these scales appears in only its own file(s), so one shared set is unambiguous.
+export const KEPT_SCALES = new Set(["IM", "WI", "OI"]);
 
 /** Splits CSV text into records (arrays of raw field strings), following RFC 4180: fields may be
  * double-quoted to contain commas, newlines or quotes (escaped as ""). Handles a UTF-8 BOM and

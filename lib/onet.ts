@@ -93,7 +93,8 @@ export async function getOccupationProfile(code: string): Promise<OccupationProf
       .from("occupation_ratings")
       .select("dimension,element_name,data_value")
       .eq("onet_soc_code", code)
-      .in("scale_id", ["IM", "OI"]),
+      // IM = Importance (most dimensions), WI = Work Styles Impact, OI = Occupational Interest (RIASEC).
+      .in("scale_id", ["IM", "OI", "WI"]),
     sb.from("occupation_tasks").select("task,task_type,task_id").eq("onet_soc_code", code).limit(200),
   ]);
   if (occRes.error) throw occRes.error;

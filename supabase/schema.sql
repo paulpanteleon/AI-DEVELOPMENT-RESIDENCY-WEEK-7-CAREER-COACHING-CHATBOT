@@ -22,7 +22,7 @@ create index if not exists occupations_search_idx
 -- ---------------------------------------------------------------------------
 -- Ratings: skills, abilities, knowledge, work activities, work styles, interests
 -- dimension: skills | abilities | knowledge | work_activities | work_styles | interests
--- scale_id:  IM = Importance (1-5), OI = Occupational Interest (RIASEC, 1-7)
+-- scale_id:  IM = Importance (1-5), WI = Work Styles Impact (-3 to 3), OI = Occupational Interest (RIASEC, 1-7)
 -- ---------------------------------------------------------------------------
 create table if not exists public.occupation_ratings (
   id            bigint generated always as identity primary key,

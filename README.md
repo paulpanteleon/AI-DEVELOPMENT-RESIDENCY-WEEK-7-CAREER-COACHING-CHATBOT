@@ -59,7 +59,7 @@ Open http://localhost:3000.
 ## Data and licensing
 
 - Occupation data: **O*NET Database**, U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app shows this attribution on the page. It is not endorsed by USDOL/ETA.
-- The importer reads the per-table CSV files (`occupation_data.csv`, `job_zones.csv`, `task_statements.csv`, `related_occupations.csv`, and the rating files). It keeps Importance (`IM`) ratings for skills, abilities, knowledge, work activities, and work styles, and Occupational Interest (`OI`) ratings for interests. It skips Work Context, Work Values, and Education files. To add them, extend `RATING_FILES` in `scripts/lib/onet-parse.ts` and `KEPT_SCALES` if needed.
+- The importer reads the per-table CSV files: `occupation_data.csv`, `job_zones.csv`, `task_statements.csv`, `related_occupations.csv`, and the rating files `essential_skills.csv` + `transferable_skills.csv` (both → skills), `abilities.csv`, `knowledge.csv`, `work_activities.csv`, `work_styles.csv`, and `career_interest_types.csv` (RIASEC interests). It keeps each dimension's primary scale: Importance (`IM`) for skills/abilities/knowledge/work activities, Work Styles Impact (`WI`) for work styles, and Occupational Interest (`OI`) for interests. It skips Work Context, Work Values, Education, software, and the many crosswalk files. To add more, extend `RATING_FILES` in `scripts/lib/onet-parse.ts` and `KEPT_SCALES` if needed.
 
 ## Security notes
 
