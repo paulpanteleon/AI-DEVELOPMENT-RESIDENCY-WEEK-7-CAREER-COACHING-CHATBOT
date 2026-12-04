@@ -87,3 +87,14 @@ create policy "public read tasks" on public.occupation_tasks
 drop policy if exists "public read related" on public.related_occupations;
 create policy "public read related" on public.related_occupations
   for select to anon, authenticated using (true);
+
+-- ---------------------------------------------------------------------------
+-- Table privileges. Supabase usually sets these by default, but we state them
+-- explicitly so a fresh project works regardless:
+--   anon / authenticated  -> read only (row access still gated by the RLS policies above)
+--   service_role          -> full access (the import's Secret key; service_role also bypasses RLS)
+-- ---------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated, service_role;
+grant select on all tables in schema public to anon, authenticated;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
