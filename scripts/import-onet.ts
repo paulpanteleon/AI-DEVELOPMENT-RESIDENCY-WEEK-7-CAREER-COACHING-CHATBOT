@@ -40,6 +40,32 @@ function readOnetFile(dir: string, name: string): ReturnType<typeof parseCsv> {
   return parseCsv(readFileSync(file, "utf8"));
 }
 
+const MAX_TRIES = 6;
+
+function errMessage(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (e && typeof e === "object" && "message" in e) return String((e as { message: unknown }).message);
+  return String(e);
+}
+
+// Runs one Supabase write, retrying on a returned error or a thrown network error
+// (e.g. "fetch failed") with exponential backoff. The builder is rebuilt each attempt.
+async function withRetry(label: string, run: () => PromiseLike<{ error: unknown }>) {
+  for (let attempt = 1; ; attempt++) {
+    let error: unknown = null;
+    try {
+      ({ error } = await run());
+    } catch (e) {
+      error = e;
+    }
+    if (!error) return;
+    if (attempt >= MAX_TRIES) throw new Error(`${label}: ${errMessage(error)}`);
+    const delay = Math.min(8000, 400 * 2 ** (attempt - 1));
+    console.warn(`  ${label}: ${errMessage(error)} — retry ${attempt}/${MAX_TRIES - 1} in ${delay}ms`);
+    await new Promise((r) => setTimeout(r, delay));
+  }
+}
+
 async function insertInBatches<T extends object>(
   sb: SupabaseClient,
   table: string,
@@ -48,19 +74,16 @@ async function insertInBatches<T extends object>(
 ) {
   for (let i = 0; i < rows.length; i += BATCH_SIZE) {
     const batch = rows.slice(i, i + BATCH_SIZE);
-    const query = onConflict
-      ? sb.from(table).upsert(batch, { onConflict })
-      : sb.from(table).insert(batch);
-    const { error } = await query;
-    if (error) throw new Error(`${table} batch at ${i}: ${error.message}`);
+    await withRetry(`${table} batch at ${i}`, () =>
+      onConflict ? sb.from(table).upsert(batch, { onConflict }) : sb.from(table).insert(batch),
+    );
   }
   console.log(`  ${table}: ${rows.length} rows`);
 }
 
 async function clearChildTable(sb: SupabaseClient, table: string) {
   // Every child table has onet_soc_code, so "is not null" matches all rows.
-  const { error } = await sb.from(table).delete().not("onet_soc_code", "is", null);
-  if (error) throw new Error(`clearing ${table}: ${error.message}`);
+  await withRetry(`clearing ${table}`, () => sb.from(table).delete().not("onet_soc_code", "is", null));
 }
 
 async function main() {
