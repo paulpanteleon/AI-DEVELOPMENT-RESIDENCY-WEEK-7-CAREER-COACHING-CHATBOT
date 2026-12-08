@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
+const ACCESS_CODE_KEY = "cc_access_code";
+
 const STARTERS = [
   "I like working with my hands and being outdoors. What careers might fit?",
   "I'm good at math and enjoy solving problems. What careers could I explore?",
@@ -16,13 +18,30 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Access gate: the code is remembered locally and sent with each request. A 401 reveals the
+  // prompt and stashes the attempted message so we can resend it once the code is entered.
+  const [accessCode, setAccessCode] = useState("");
+  const [needCode, setNeedCode] = useState(false);
+  const [codeInput, setCodeInput] = useState("");
+  const [pendingText, setPendingText] = useState<string | null>(null);
+
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(ACCESS_CODE_KEY);
+      if (saved) setAccessCode(saved);
+    } catch {
+      // localStorage may be unavailable (private mode); the gate still works, just without recall.
+    }
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, loading]);
 
-  async function send(text: string) {
+  async function send(text: string, code: string = accessCode) {
     const trimmed = text.trim();
     if (!trimmed || loading) return;
 
@@ -35,9 +54,19 @@ export default function Home() {
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-access-code": code },
         body: JSON.stringify({ messages: next }),
       });
+
+      if (res.status === 401) {
+        // Needs an access code (or the stored one is wrong). Prompt, and keep the message to resend.
+        setMessages(messages);
+        setInput(trimmed);
+        setPendingText(trimmed);
+        setNeedCode(true);
+        return;
+      }
+
       const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
       if (!res.ok || !data.reply) throw new Error(data.error ?? "Something went wrong. Please try again.");
       setMessages([...next, { role: "assistant", content: data.reply }]);
@@ -54,6 +83,25 @@ export default function Home() {
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     send(input);
+  }
+
+  function onSubmitCode(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const code = codeInput.trim();
+    if (!code) return;
+    try {
+      localStorage.setItem(ACCESS_CODE_KEY, code);
+    } catch {
+      // Not fatal; we still use the code for this session.
+    }
+    setAccessCode(code);
+    setNeedCode(false);
+    setCodeInput("");
+    if (pendingText) {
+      const text = pendingText;
+      setPendingText(null);
+      send(text, code);
+    }
   }
 
   return (
@@ -118,6 +166,35 @@ export default function Home() {
         )}
         <div ref={endRef} />
       </div>
+
+      {needCode && (
+        <form
+          onSubmit={onSubmitCode}
+          className="mb-3 rounded-xl border border-[var(--accent)] bg-[var(--bubble-assistant)] p-3"
+        >
+          <p className="mb-2 text-sm">
+            This career coach is private. Enter the access code to continue.
+          </p>
+          <div className="flex gap-2">
+            <input
+              type="password"
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value)}
+              placeholder="Access code"
+              aria-label="Access code"
+              autoFocus
+              className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-transparent px-4 py-2 text-[15px] outline-none focus:border-[var(--accent)]"
+            />
+            <button
+              type="submit"
+              disabled={!codeInput.trim()}
+              className="rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-contrast)] disabled:opacity-50"
+            >
+              Unlock
+            </button>
+          </div>
+        </form>
+      )}
 
       <form onSubmit={onSubmit} className="sticky bottom-0 border-t border-[var(--border)] bg-[var(--background)] py-3">
         <div className="flex gap-2">

@@ -43,7 +43,7 @@ Open http://localhost:3000.
 
 1. Push this repository to GitHub.
 2. In Vercel, choose **Add New > Project** and import the repository. The default Next.js settings work.
-3. Under **Environment Variables**, add `OPENROUTER_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. Optionally add `OPENROUTER_MODEL` (defaults to `anthropic/claude-sonnet-5.5`) and `OPENROUTER_SITE_URL` (your deployed URL). Do not add `SUPABASE_SERVICE_ROLE_KEY`.
+3. Under **Environment Variables**, add `APP_ACCESS_CODE` (the shared code that gates the app), `OPENROUTER_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. Optionally add `OPENROUTER_MODEL` (defaults to `anthropic/claude-sonnet-5.5`) and `OPENROUTER_SITE_URL` (your deployed URL). Do not add `SUPABASE_SERVICE_ROLE_KEY`.
 4. Deploy.
 
 ## Scripts
@@ -63,9 +63,11 @@ Open http://localhost:3000.
 
 ## Security notes
 
-- The web app uses the Supabase **anon** key. Row Level Security allows read-only access to the O*NET tables.
-- The service role key is used only by the import script on your computer.
-- The chat API caps history at 20 messages and each message at 4,000 characters.
+- **Access code.** The chat API requires a shared secret in the `x-access-code` header, checked against `APP_ACCESS_CODE` (constant-time). The UI prompts for it once and remembers it in the browser. In production, if `APP_ACCESS_CODE` is unset the API refuses every request (fail-closed), so a public deploy is never accidentally open; in local development an unset code means no gate. Set `APP_ACCESS_CODE` in Vercel before sharing the URL, and change it to rotate access.
+- **Cost ceiling.** Because each request calls a paid model, also set a spend limit on the OpenRouter key (OpenRouter dashboard → Keys → credit/limit). That is the real upstream cap and needs no app-side state.
+- The web app uses the Supabase **anon / publishable** key. Row Level Security allows read-only access to the O*NET tables.
+- The service role / secret key is used only by the import script on your computer.
+- The chat API caps history at 20 messages, each message at 4,000 characters, and tool-use rounds per reply.
 
 ## Project layout
 

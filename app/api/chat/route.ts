@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import OpenAI from "openai";
 import { runTool, tools } from "@/lib/tools";
 import { SYSTEM_PROMPT } from "@/lib/prompt";
@@ -35,6 +36,33 @@ function parseMessages(body: unknown): ChatMessage[] | null {
   return history;
 }
 
+// Constant-time comparison. Both strings are hashed to equal-length buffers, so timingSafeEqual
+// never throws on a length mismatch and the code's length is not leaked by timing.
+function safeEqual(a: string, b: string): boolean {
+  const ha = createHash("sha256").update(a).digest();
+  const hb = createHash("sha256").update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
+
+// Access gate: callers must send the shared secret in the x-access-code header. When
+// APP_ACCESS_CODE is unset we allow requests in development (frictionless local runs) but refuse
+// them in production, so a public deployment can never be left open just because the var is missing.
+function accessCheck(req: Request): { ok: true } | { ok: false; status: number; error: string } {
+  const configured = process.env.APP_ACCESS_CODE;
+  if (!configured) {
+    if (process.env.NODE_ENV === "production") {
+      console.error("APP_ACCESS_CODE is not set; refusing chat requests in production.");
+      return { ok: false, status: 503, error: "The career coach is not configured yet." };
+    }
+    return { ok: true };
+  }
+  const provided = req.headers.get("x-access-code") ?? "";
+  if (!provided || !safeEqual(provided, configured)) {
+    return { ok: false, status: 401, error: "Access code required or incorrect." };
+  }
+  return { ok: true };
+}
+
 // Optional headers OpenRouter uses to attribute traffic to your app (both are optional).
 function openrouterHeaders(): Record<string, string> {
   const headers: Record<string, string> = { "X-Title": "Career Coaching Chatbot" };
@@ -43,6 +71,9 @@ function openrouterHeaders(): Record<string, string> {
 }
 
 export async function POST(req: Request) {
+  const gate = accessCheck(req);
+  if (!gate.ok) return Response.json({ error: gate.error }, { status: gate.status });
+
   let body: unknown;
   try {
     body = await req.json();
