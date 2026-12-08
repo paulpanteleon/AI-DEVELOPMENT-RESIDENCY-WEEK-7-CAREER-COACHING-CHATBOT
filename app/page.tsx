@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -47,6 +47,7 @@ export default function Home() {
   const [pendingText, setPendingText] = useState<string | null>(null);
 
   const endRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     try {
@@ -60,6 +61,14 @@ export default function Home() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, loading]);
+
+  // Grow the composer with its content, up to a few lines, then scroll.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
 
   async function send(text: string, code: string = accessCode) {
     const trimmed = text.trim();
@@ -105,6 +114,24 @@ export default function Home() {
     send(input);
   }
 
+  function onComposerKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    // Enter sends; Shift+Enter inserts a newline. Ignore Enter mid-IME-composition.
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      send(input);
+    }
+  }
+
+  function resetChat() {
+    if (loading) return;
+    setMessages([]);
+    setInput("");
+    setError(null);
+    setPendingText(null);
+    setNeedCode(false);
+    textareaRef.current?.focus();
+  }
+
   function onSubmitCode(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const code = codeInput.trim();
@@ -126,11 +153,23 @@ export default function Home() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4">
-      <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--background)] py-4">
-        <h1 className="text-xl font-semibold">Career Coach</h1>
-        <p className="text-sm text-[var(--muted)]">
-          Explore career paths and what they require.
-        </p>
+      <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--background)] py-4">
+        <div>
+          <h1 className="text-xl font-semibold">Career Coach</h1>
+          <p className="text-sm text-[var(--muted)]">
+            Explore career paths and what they require.
+          </p>
+        </div>
+        {messages.length > 0 && (
+          <button
+            type="button"
+            onClick={resetChat}
+            disabled={loading}
+            className="shrink-0 rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm hover:border-[var(--accent)] disabled:opacity-50"
+          >
+            New chat
+          </button>
+        )}
       </header>
 
       <div className="flex-1 space-y-4 py-4" aria-live="polite" aria-atomic="false">
@@ -217,14 +256,17 @@ export default function Home() {
       )}
 
       <form onSubmit={onSubmit} className="sticky bottom-0 border-t border-[var(--border)] bg-[var(--background)] py-3">
-        <div className="flex gap-2">
-          <input
+        <div className="flex items-end gap-2">
+          <textarea
+            ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={onComposerKeyDown}
             placeholder="Ask about a career or describe what you enjoy…"
             maxLength={4000}
+            rows={1}
             aria-label="Your message"
-            className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-transparent px-4 py-3 text-[15px] outline-none focus:border-[var(--accent)]"
+            className="max-h-40 min-w-0 flex-1 resize-none rounded-xl border border-[var(--border)] bg-transparent px-4 py-3 text-[15px] leading-relaxed outline-none focus:border-[var(--accent)]"
           />
           <button
             type="submit"
