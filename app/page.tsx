@@ -1,8 +1,28 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
+
+// Assistant replies are markdown. Render them with GFM; react-markdown escapes raw HTML by default,
+// so there is no injection risk. Links open safely in a new tab.
+function AssistantMarkdown({ text }: { text: string }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        a: ({ node, ...props }) => {
+          void node; // drop react-markdown's AST node so it isn't spread onto the DOM element
+          return <a {...props} target="_blank" rel="noopener noreferrer" />;
+        },
+      }}
+    >
+      {text}
+    </ReactMarkdown>
+  );
+}
 
 const ACCESS_CODE_KEY = "cc_access_code";
 
@@ -113,7 +133,7 @@ export default function Home() {
         </p>
       </header>
 
-      <div className="flex-1 space-y-4 py-4">
+      <div className="flex-1 space-y-4 py-4" aria-live="polite" aria-atomic="false">
         {messages.length === 0 && (
           <section className="space-y-4">
             <p className="text-[15px] leading-relaxed">
@@ -140,13 +160,13 @@ export default function Home() {
           <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
             <div
               className={[
-                "max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-[15px] leading-relaxed",
+                "max-w-[85%] rounded-2xl px-4 py-3 text-[15px] leading-relaxed",
                 m.role === "user"
-                  ? "bg-[var(--bubble-user)] text-white"
-                  : "border border-[var(--border)] bg-[var(--bubble-assistant)]",
+                  ? "whitespace-pre-wrap bg-[var(--bubble-user)] text-white"
+                  : "markdown border border-[var(--border)] bg-[var(--bubble-assistant)]",
               ].join(" ")}
             >
-              {m.content}
+              {m.role === "user" ? m.content : <AssistantMarkdown text={m.content} />}
             </div>
           </div>
         ))}
