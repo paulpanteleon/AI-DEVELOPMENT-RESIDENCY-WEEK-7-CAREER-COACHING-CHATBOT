@@ -1,46 +1,299 @@
 @import "tailwindcss";
 
+/* Career Coach design tokens. Mirrors the published design system (tokens.json).
+   Fonts come from next/font: --font-display / --font-sans / --font-mono on <html>. */
 :root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
-  --muted: #78716c;
+  --canvas: #eceef1;
+  --surface: #ffffff;
+  --surface-sunken: #f1f3f5;
+  --ink: #1a1a1f;
+  --ink-muted: #5f6670;
+  --ink-subtle: #767d87;
+  --border: #e2e5e9;
   --accent: #0f766e;
-  --accent-contrast: #ffffff;
-  --bubble-user: #0f766e;
-  --bubble-assistant: #ffffff;
-  --border: #e7e5e4;
+  --accent-ink: #ffffff;
+  --accent-soft: #e2f1ef;
+  --success: #35c47d;
+  --success-ink: #04371f;
+  --danger: #d94848;
+  --danger-soft: #fbe9e9;
+  --focus: var(--accent);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --shadow-rest: 0 1px 2px rgba(17, 24, 28, 0.06), 0 1px 3px rgba(17, 24, 28, 0.08);
+  --shadow-hover: 0 6px 16px rgba(17, 24, 28, 0.1), 0 2px 6px rgba(17, 24, 28, 0.08);
+  --shadow-pop: 0 12px 32px rgba(17, 24, 28, 0.16);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #0c0a09;
-    --foreground: #f5f5f4;
-    --muted: #a8a29e;
+    --canvas: #0d0b0a;
+    --surface: #1a1816;
+    --surface-sunken: #232020;
+    --ink: #f4f2ef;
+    --ink-muted: #a6a29c;
+    --ink-subtle: #8b8880;
+    --border: #2b2825;
     --accent: #2dd4bf;
-    --accent-contrast: #042f2e;
-    --bubble-user: #0f766e;
-    --bubble-assistant: #1c1917;
-    --border: #292524;
+    --accent-ink: #04312c;
+    --accent-soft: #0f312e;
+    --success: #5fd08a;
+    --success-ink: #05240f;
+    --danger: #f87171;
+    --danger-soft: #3a1d1d;
+    --shadow-rest: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.5);
+    --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.6);
   }
 }
 
 :root[data-theme="dark"] {
-  --background: #0c0a09;
-  --foreground: #f5f5f4;
-  --muted: #a8a29e;
+  --canvas: #0d0b0a;
+  --surface: #1a1816;
+  --surface-sunken: #232020;
+  --ink: #f4f2ef;
+  --ink-muted: #a6a29c;
+  --ink-subtle: #8b8880;
+  --border: #2b2825;
   --accent: #2dd4bf;
-  --accent-contrast: #042f2e;
-  --bubble-user: #0f766e;
-  --bubble-assistant: #1c1917;
-  --border: #292524;
+  --accent-ink: #04312c;
+  --accent-soft: #0f312e;
+  --success: #5fd08a;
+  --success-ink: #05240f;
+  --danger: #f87171;
+  --danger-soft: #3a1d1d;
+  --shadow-rest: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.6);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Rendered markdown inside assistant message bubbles. */
+/* ---- Career card ---------------------------------------------------- */
+.cc-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-rest);
+  color: var(--ink);
+  transition: box-shadow 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+}
+.cc-card:hover {
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-2px);
+}
+.cc-card--saved {
+  border-color: var(--success);
+}
+.cc-card__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+.cc-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cc-badge {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-pill);
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cc-tag {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-subtle);
+  text-align: right;
+}
+.cc-card__title {
+  margin: 0;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.cc-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cc-stat {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-muted);
+}
+.cc-stat b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.cc-card__footer {
+  display: flex;
+  border-top: 1px solid var(--border);
+}
+.cc-act {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.cc-act + .cc-act {
+  border-left: 1px solid var(--border);
+}
+.cc-act:hover {
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+.cc-act--save:hover {
+  color: var(--accent);
+}
+.cc-act--dismiss:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.cc-act--saved,
+.cc-act--saved:hover {
+  background: var(--success);
+  color: var(--success-ink);
+}
+.cc-act:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* ---- Buttons -------------------------------------------------------- */
+.cc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: filter 0.15s ease, border-color 0.15s ease, color 0.15s ease, background 0.15s ease,
+    box-shadow 0.15s ease, transform 0.05s ease;
+}
+.cc-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.cc-btn--primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-rest);
+}
+.cc-btn--primary:hover {
+  filter: brightness(1.06);
+  box-shadow: var(--shadow-hover);
+}
+.cc-btn--primary:active {
+  transform: translateY(1px);
+  filter: brightness(0.98);
+}
+/* Ghost buttons sit on the canvas; a resting surface + shadow makes them read as controls. */
+.cc-btn--ghost {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border);
+  box-shadow: var(--shadow-rest);
+}
+.cc-btn--ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: var(--shadow-hover);
+}
+.cc-btn--ghost:active {
+  transform: translateY(1px);
+}
+.cc-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: none;
+  box-shadow: none;
+  transform: none;
+}
+
+/* ---- History row ---------------------------------------------------- */
+.cc-history {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.cc-history:hover {
+  background: var(--surface-sunken);
+}
+.cc-history--active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.cc-history__title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-history__meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+/* ---- Rendered markdown inside assistant bubbles --------------------- */
 .markdown > :first-child {
   margin-top: 0;
 }
@@ -55,7 +308,8 @@ body {
 .markdown h3,
 .markdown h4 {
   margin: 0.9rem 0 0.4rem;
-  font-weight: 600;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: 700;
   line-height: 1.3;
 }
 .markdown h1 {
@@ -94,9 +348,9 @@ body {
   text-decoration: underline;
 }
 .markdown code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.9em;
-  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  background: color-mix(in srgb, var(--ink-muted) 18%, transparent);
   padding: 0.1em 0.3em;
   border-radius: 0.3rem;
 }
@@ -104,7 +358,7 @@ body {
   overflow-x: auto;
   padding: 0.6rem 0.8rem;
   border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--muted) 15%, transparent);
+  background: color-mix(in srgb, var(--ink-muted) 15%, transparent);
 }
 .markdown pre code {
   background: none;
@@ -114,7 +368,7 @@ body {
   margin: 0.5rem 0;
   padding-left: 0.8rem;
   border-left: 3px solid var(--border);
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 .markdown hr {
   border: none;
